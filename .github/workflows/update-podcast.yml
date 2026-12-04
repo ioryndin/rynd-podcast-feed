@@ -1,0 +1,33 @@
+name: Update podcast metadata
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.py'
+      - '.github/workflows/update-podcast.yml'
+permissions:
+  contents: write
+concurrency:
+  group: podcast-feed-update
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test parsing and daily limit
+        run: python3 -m unittest discover -v
+      - name: Refresh latest public episode
+        run: python3 update_feed.py
+      - name: Save metadata and last-check timestamp
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/latest-episode.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh public podcast metadata'
+            git push
+          fi
